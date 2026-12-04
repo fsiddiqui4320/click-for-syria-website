@@ -19,3 +19,8 @@ The buildless website has JavaScript syntax and TypeScript checks. Browser verif
 Version 1.1.0 replaces the primary download with the tested versioned ZIP and keeps the old beta download path as an alias to that same artifact. The prior public package is retained outside the website for rollback. The original website baseline is commit 7cd1a74.
 
 Use the existing Vercel project for a preview. Do not create a new hosting account, paid service, or permission change. The saved CLI token was invalid at the start of implementation; sign-in is required before deployment. An extension package intended for preview users must be built with that verified preview URL for its feedback and help links.
+
+
+## Version 1.1.1 popup patch
+
+The primary download and feedback version now identify 1.1.1, which fixes the native Chrome toolbar popup width. The old versioned 1.1.0 download is retained as an immutable artifact; the generic beta alias points to the latest patch. Product campaign behavior is unchanged.

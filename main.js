@@ -7,7 +7,7 @@ function updateFeedbackPreview() {
   const data = new FormData(feedbackForm);
   feedbackText.value = [
     'Click for Syria pilot feedback',
-    'Version: 1.1.0',
+    'Version: 1.1.1',
     '',
     `How far I got: ${data.get('outcome')}`,
     `Session: ${data.get('context')}`,
@@ -27,7 +27,7 @@ feedbackForm.addEventListener('submit', (event) => {
   event.preventDefault();
   updateFeedbackPreview();
   feedbackStatus.textContent = 'Your email app was requested. Review and send there. If it did not open, copy the feedback below and email faris@siddiqui.md.';
-  window.location.href = `mailto:faris@siddiqui.md?subject=${encodeURIComponent('Click for Syria 1.1.0 feedback')}&body=${encodeURIComponent(feedbackText.value)}`;
+  window.location.href = `mailto:faris@siddiqui.md?subject=${encodeURIComponent('Click for Syria 1.1.1 feedback')}&body=${encodeURIComponent(feedbackText.value)}`;
 });
 
 copyFeedback.addEventListener('click', async () => {
