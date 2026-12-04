@@ -1,28 +1,11 @@
-# Click for Syria — Website
+# Click for Syria pilot website
 
-Landing page for the [Click for Syria](https://github.com/farissiddiqui/click-for-syria) Chrome extension.
+Static HTML, CSS, and JavaScript for the version 1.1.0 invited pilot. It explains one Figma campaign, manual Chrome installation, privacy, and voluntary feedback.
 
-**Live site:** https://clickforsyria.com
+Run `npm ci` and `npm run check` for JavaScript syntax and TypeScript checks. For local preview, run `python3 -m http.server 4173 --bind 127.0.0.1` and open http://127.0.0.1:4173.
 
-## Stack
+Keep `campaign.json` aligned with the extension's `src/shared/campaign.ts`, including the HTML fallback. `extension-preview.png` is a real capture of the pilot. The primary download is `downloads/click-for-syria-1.1.0.zip`; `assets/click-for-syria-beta.zip` is a compatibility alias to those same verified bytes.
 
-Plain HTML + CSS + JS. No framework, no build step.
+The feedback composer creates a reviewed email draft or copies text. It sends no messages and stores no form data. Usage analytics is disabled. `/api/track` returns 410 and has no database access; Supabase is no longer a dependency.
 
-## Development
-
-Open `index.html` directly in a browser, or use any static file server:
-
-```bash
-npx serve .
-```
-
-## Deployment
-
-Deployed on Vercel. Any push to `main` auto-deploys.
-
-## Before Launch Checklist
-
-- [ ] Fill in Chrome Web Store URL in the two "Add to Chrome" links in `index.html`
-- [ ] Fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `main.js`
-- [ ] Confirm Supabase RLS is enabled (read-only anon access only)
-- [ ] Point `clickforsyria.com` domain to Vercel in DNS settings
+Use the existing Vercel project for a preview deployment. Production publication is a separate final decision. Retain the previous production deployment and baseline commit `7cd1a74` for rollback. See `DEVELOPMENT_LOG.md` for decisions and known trade-offs.

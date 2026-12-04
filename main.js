@@ -1,108 +1,100 @@
-// Stats fetch — wired to Supabase once the events table and API key are ready.
-// Until then, skeletons animate and fall back to em-dashes after 8 seconds.
+const feedbackForm = document.getElementById('feedback-form');
+const feedbackText = document.getElementById('feedback-text');
+const feedbackStatus = document.getElementById('feedback-status');
+const copyFeedback = document.getElementById('copy-feedback');
 
-const SUPABASE_URL = ''; // TODO: fill in before launch
-const SUPABASE_ANON_KEY = ''; // TODO: fill in — ensure RLS is enabled first
-const TIMEOUT_MS = 8000;
-
-async function fetchCount(action) {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/events?action=eq.${action}&select=id`,
-    {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        Prefer: 'count=exact',
-      },
-    }
-  );
-  if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
-  const count = res.headers.get('content-range')?.split('/')[1];
-  return parseInt(count ?? '0', 10);
+function updateFeedbackPreview() {
+  const data = new FormData(feedbackForm);
+  feedbackText.value = [
+    'Click for Syria pilot feedback',
+    'Version: 1.1.0',
+    '',
+    `How far I got: ${data.get('outcome')}`,
+    `Session: ${data.get('context')}`,
+    '',
+    'What got in my way:',
+    String(data.get('obstacle') || '(not provided)').trim(),
+    '',
+    'What was unclear or could work better:',
+    String(data.get('unclear') || '(not provided)').trim(),
+  ].join('\n');
+  feedbackStatus.textContent = '';
 }
 
-async function fetchDistinctUsers() {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/rpc/count_distinct_installs`,
-    {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: '{}',
-    }
-  );
-  if (!res.ok) throw new Error(`fetch failed: ${res.status}`);
-  const data = await res.json();
-  return data ?? 0;
-}
+feedbackForm.addEventListener('input', updateFeedbackPreview);
+feedbackForm.addEventListener('change', updateFeedbackPreview);
+feedbackForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  updateFeedbackPreview();
+  feedbackStatus.textContent = 'Your email app was requested. Review and send there. If it did not open, copy the feedback below and email faris@siddiqui.md.';
+  window.location.href = `mailto:faris@siddiqui.md?subject=${encodeURIComponent('Click for Syria 1.1.0 feedback')}&body=${encodeURIComponent(feedbackText.value)}`;
+});
 
-function animateCount(el, target) {
-  const duration = 1000;
-  const start = performance.now();
-  function step(now) {
-    const progress = Math.min((now - start) / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-    el.textContent = Math.floor(eased * target).toLocaleString();
-    if (progress < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
-}
-
-function renderStat(id, value) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.classList.add('done');
-  const num = document.createElement('span');
-  num.className = 'stat-value';
-  num.textContent = '0';
-  el.replaceWith(num);
-  animateCount(num, value);
-}
-
-function showFallback(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.classList.add('done');
-  const dash = document.createElement('span');
-  dash.className = 'stat-value';
-  dash.style.color = '#333';
-  dash.textContent = '—';
-  el.replaceWith(dash);
-}
-
-async function loadStats() {
-  // Supabase not configured yet — show mock stats for beta
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    renderStat('stat-emails', 163);
-    renderStat('stat-posts', 91);
-    renderStat('stat-users', 46);
-    return;
-  }
-
-  const timeout = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS)
-  );
-
+copyFeedback.addEventListener('click', async () => {
+  if (copyFeedback.disabled) return;
+  copyFeedback.disabled = true;
   try {
-    const [emails, posts, users] = await Promise.race([
-      Promise.all([
-        fetchCount('email_sent'),
-        fetchCount('post_generated'),
-        fetchDistinctUsers(),
-      ]),
-      timeout,
-    ]);
-    renderStat('stat-emails', emails);
-    renderStat('stat-posts', posts);
-    renderStat('stat-users', users);
+    await navigator.clipboard.writeText(feedbackText.value);
+    feedbackStatus.textContent = 'Feedback copied. Paste it into an email to faris@siddiqui.md. Nothing has been sent.';
   } catch {
-    showFallback('stat-emails');
-    showFallback('stat-posts');
-    showFallback('stat-users');
+    feedbackText.focus();
+    feedbackText.select();
+    feedbackStatus.textContent = 'Clipboard access is unavailable. The feedback text is selected; use your browser’s Copy command and paste it into an email to faris@siddiqui.md.';
+  } finally {
+    copyFeedback.disabled = false;
+  }
+});
+updateFeedbackPreview();
+
+const preview = document.querySelector('#product-preview img');
+function showPreview() {
+  document.getElementById('product-preview').hidden = false;
+  document.getElementById('journey-fallback').hidden = true;
+}
+preview.addEventListener('load', showPreview);
+if (preview.complete && preview.naturalWidth > 0) showPreview();
+
+// Campaign details are maintained with the packaged extension, not sourced from visitor data.
+async function loadCampaign() {
+  try {
+    const response = await fetch('campaign.json');
+    if (!response.ok) return;
+    const campaign = await response.json();
+    const fields = {
+      'campaign-name': campaign.title,
+      'campaign-summary': campaign.summary,
+      'campaign-request': campaign.request,
+      'campaign-recipient': campaign.recipient ? `${campaign.recipient.name} (${campaign.recipient.email}). ${campaign.recipient.reason}` : null,
+      'campaign-checked': campaign.checkedAt,
+      'campaign-limit': campaign.limitations,
+    };
+    for (const [id, value] of Object.entries(fields)) {
+      if (typeof value === 'string' && value) document.getElementById(id).textContent = value;
+    }
+    const sourceList = document.getElementById('campaign-sources');
+    sourceList.replaceChildren();
+    for (const source of campaign.sources || []) {
+      const url = new URL(source.url);
+      if (url.protocol !== 'https:') continue;
+      const item = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = url.href;
+      link.textContent = source.label;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      item.append(link);
+      sourceList.append(item);
+    }
+    if (campaign.serviceUrl && new URL(campaign.serviceUrl).protocol === 'https:') {
+      const visitLink = document.getElementById('campaign-visit');
+      visitLink.href = campaign.serviceUrl;
+      visitLink.textContent = `Visit ${campaign.service || 'the campaign service'}`;
+      visitLink.target = '_blank';
+      visitLink.rel = 'noopener noreferrer';
+    }
+    if (campaign.permissionsCopy) document.getElementById('permissions-copy').textContent = campaign.permissionsCopy;
+  } catch {
+    // The installation and feedback instructions remain available if campaign details cannot load.
   }
 }
-
-loadStats();
+loadCampaign();

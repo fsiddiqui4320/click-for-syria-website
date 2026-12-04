@@ -1,0 +1,6 @@
+.git
+node_modules
+docs
+DEVELOPMENT_LOG.md
+README.md
+*.log
