@@ -143,3 +143,30 @@ select { min-height: 3rem; padding-right: 2rem; appearance: none; background-ima
   .install-steps li { padding-left: 2.6rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
+
+.coverage-section { padding-block: 1rem 4.5rem; }
+.coverage-section .section-intro { max-width: 43rem; margin-bottom: 2rem; }
+.coverage-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.service-card { border: 1px solid var(--line); border-radius: .6rem; padding: 1.4rem; display: flex; flex-direction: column; align-items: flex-start; }
+.service-heading { width: 100%; display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.service-heading h3 { font-size: 1.2rem; }
+.access-status { display: inline-block; border-radius: .25rem; padding: .15rem .45rem; font-size: .8125rem; font-weight: 650; color: #405c4d; background: #edf0ee; }
+.status-blocked { color: #852a30; background: #fbebec; }
+.status-partial { color: #735411; background: #fbf3da; }
+.status-available { color: #005b2e; background: #e5f4eb; }
+.service-summary { font-size: .9375rem; margin-bottom: 1rem; }
+.service-action { font-size: .875rem; font-weight: 650; margin: auto 0 .35rem; color: var(--ink); }
+.service-date { font-size: .875rem; margin: 0 0 .5rem; }
+.service-source { font-size: .875rem; }
+.service-details { color: var(--green-dark); background: transparent; border: 0; border-top: 1px solid var(--line); font-weight: 650; font-size: .9375rem; margin-top: 1rem; padding: .8rem 0 0; text-align: left; width: 100%; }
+.service-details[aria-pressed='true'] { color: var(--ink); }
+.service-details[aria-pressed='true']::after { content: ' (selected)'; font-size: .875rem; font-weight: 400; }
+.campaign-status { font-size: .875rem; font-weight: 650; margin-top: 1rem; }
+#campaign-report { display: inline-block; margin-top: 1rem; }
+@media (max-width: 1000px) { .coverage-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .coverage-list { grid-template-columns: 1fr; } .coverage-section { padding-bottom: 3rem; } }
+
+.coverage-search { max-width: 31rem; margin-bottom: 1.5rem; }
+.coverage-search input { margin-bottom: .4rem; }
+#service-match-count { font-size: .875rem; }
+.service-mode { margin: 0 0 .5rem; font-size: .875rem; font-style: italic; }

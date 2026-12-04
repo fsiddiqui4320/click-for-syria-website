@@ -2,11 +2,17 @@
   "compilerOptions": {
     "target": "ES2020",
     "module": "CommonJS",
-    "lib": ["ES2020"],
+    "lib": [
+      "ES2020"
+    ],
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "outDir": ".vercel/output"
+    "outDir": ".vercel/output",
+    "resolveJsonModule": true
   },
-  "include": ["api/**/*", "lib/**/*"]
+  "include": [
+    "api/**/*",
+    "lib/**/*"
+  ]
 }
