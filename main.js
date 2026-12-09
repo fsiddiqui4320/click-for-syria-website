@@ -21,10 +21,10 @@ function updateFeedbackPreview() {
   const data = new FormData(feedbackForm);
   const service = document.getElementById('feedback-service');
   feedbackText.value = [
-    'Click for Syria pilot feedback', `Extension version: ${data.get('version')}`,
+    'Click for Syria pilot feedback', `Extension version: ${document.getElementById('feedback-version').selectedOptions[0].textContent}`,
     `Service: ${service.selectedOptions[0]?.textContent || 'Not specified'}`,
     `Usefulness: ${data.get('rating') || 'Not answered'}`, `Dismissal reason: ${data.get('reason') || 'Not answered'}`,
-    `What happened: ${data.get('outcome') || 'Not answered'}`, `Session: ${data.get('context')}`, `Encounter: ${data.get('repeat')}`,
+    `What happened: ${data.get('outcome') ? document.getElementById('feedback-outcome').selectedOptions[0].textContent : 'Not answered'}`, `Test context: ${document.getElementById('feedback-context').selectedOptions[0].textContent}`, `Previous notices: ${document.getElementById('feedback-repeat').selectedOptions[0].textContent}`,
     '', String(data.get('note') || '').trim(),
   ].join('\n');
   if (!sending && !accepted) feedbackStatus.textContent = '';
@@ -39,9 +39,14 @@ feedbackForm.addEventListener('submit', async event => {
   event.preventDefault();
   if (sending || accepted) return;
   const data = new FormData(feedbackForm);
-  if (!data.get('rating') && !data.get('reason') && !String(data.get('note') || '').trim()) {
-    feedbackStatus.textContent = 'Choose a rating, add a reason, or write a short note.';
-    document.getElementById('feedback-rating').focus(); return;
+  const consentVersion = data.get('feedbackConsent');
+  if (consentVersion !== 'feedback-2026-12-08') {
+    feedbackStatus.textContent = 'Please review the feedback sharing choice before sending.';
+    return;
+  }
+  if (!data.get('outcome') && !data.get('rating') && !data.get('reason') && !String(data.get('note') || '').trim()) {
+    feedbackStatus.textContent = 'Choose what happened or write a short note.';
+    document.getElementById('feedback-outcome').focus(); return;
   }
   sending = true; freezeForm(true); sendFeedback.textContent = 'Sending…'; feedbackStatus.textContent = 'Sending your feedback…';
   try {
@@ -50,7 +55,7 @@ feedbackForm.addEventListener('submit', async event => {
     if (data.get('rating')) answers[schema.questions.usefulness.id] = String(data.get('rating'));
     if (data.get('reason')) answers[schema.questions.reason.id] = String(data.get('reason'));
     if (String(data.get('note') || '').trim()) answers[schema.questions.text.id] = String(data.get('note')).trim();
-    const fields = { answers, campaignId: String(data.get('service')) || undefined, release: String(data.get('version')), context: String(data.get('context')), source: 'website', outcome: String(data.get('outcome')) || undefined, encounter: String(data.get('repeat')) };
+    const fields = { consentVersion, answers, campaignId: String(data.get('service')) || undefined, release: String(data.get('version')), context: String(data.get('context')), source: 'website', outcome: String(data.get('outcome')) || undefined, encounter: String(data.get('repeat')) };
     const fingerprint = JSON.stringify(fields);
     if (!submission || submission.fingerprint !== fingerprint) submission = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), attempt: 0, fingerprint };
     submission.attempt++;
@@ -58,7 +63,7 @@ feedbackForm.addEventListener('submit', async event => {
     const result = await response.json().catch(() => null);
     if (!response.ok || result?.status !== 'accepted' || result.submissionId !== submission.id) throw new Error(result?.reason || 'Delivery was not confirmed. Your answers remain here; retry or copy them.');
     accepted = true;
-    feedbackStatus.textContent = `PostHog accepted your feedback for Faris. Thank you. Reference: ${submission.id}`;
+    feedbackStatus.textContent = `Your feedback was submitted. Thank you for helping improve Click for Syria. Reference: ${submission.id}`;
     newFeedback.hidden = false;
   } catch (error) {
     feedbackStatus.textContent = error.name === 'TimeoutError' || error.name === 'TypeError' ? 'Delivery could not be confirmed. Keep this page open to retry with the same reference, or copy your feedback.' : error.message;
@@ -67,14 +72,14 @@ feedbackForm.addEventListener('submit', async event => {
   }
 });
 newFeedback.addEventListener('click', () => {
-  accepted = false; submission = undefined; feedbackForm.reset(); freezeForm(false); newFeedback.hidden = true; sendFeedback.textContent = 'Send feedback'; updateFeedbackPreview(); document.getElementById('feedback-rating').focus();
+  accepted = false; submission = undefined; feedbackForm.reset(); updateDismissalQuestion(); freezeForm(false); newFeedback.hidden = true; sendFeedback.textContent = 'Send feedback'; updateFeedbackPreview(); document.getElementById('feedback-outcome').focus();
 });
 copyFeedback.addEventListener('click', async () => {
   if (copyFeedback.disabled) return;
   copyFeedback.disabled = true;
   try {
     await navigator.clipboard.writeText(feedbackText.value);
-    feedbackStatus.textContent = 'Feedback copied. You can email it to faris@siddiqui.md. Copying does not send it; email shares your address with Faris.';
+    feedbackStatus.textContent = 'Feedback copied. You can email it to faris@siddiqui.md. Copying does not send it; email shares your address with Click for Syria.';
   } catch {
     document.querySelector('.feedback-preview').open = true; feedbackText.focus(); feedbackText.select();
     feedbackStatus.textContent = 'Clipboard access is unavailable. The feedback text is selected; use your browser’s Copy command.';
@@ -82,13 +87,37 @@ copyFeedback.addEventListener('click', async () => {
 });
 updateFeedbackPreview();
 
-const preview = document.querySelector('#product-preview img');
-function showPreview() {
-  document.getElementById('product-preview').hidden = false;
-  document.getElementById('journey-fallback').hidden = true;
+const dismissalQuestion = document.getElementById('dismissal-question');
+function updateDismissalQuestion() {
+  const relevant = document.getElementById('feedback-outcome').value === 'I dismissed or hid the notice';
+  dismissalQuestion.hidden = !relevant;
+  if (!relevant) document.getElementById('feedback-reason').value = '';
+  updateFeedbackPreview();
 }
-preview.addEventListener('load', showPreview);
-if (preview.complete && preview.naturalWidth > 0) showPreview();
+document.getElementById('feedback-outcome').addEventListener('change', updateDismissalQuestion);
+updateDismissalQuestion();
+
+const mobileDevice = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (mobileDevice) {
+  document.querySelectorAll('[data-desktop-download]').forEach(link => { link.hidden = true; });
+  document.querySelectorAll('.mobile-install').forEach(panel => { panel.hidden = false; });
+}
+for (const button of document.querySelectorAll('.copy-install-link')) {
+  button.addEventListener('click', async () => {
+    const panel = button.closest('.mobile-install');
+    const fallback = panel.querySelector('.install-link-fallback');
+    const status = panel.querySelector('.copy-link-status');
+    try {
+      await navigator.clipboard.writeText(fallback.value);
+      status.textContent = 'Link copied. Open it in Chrome on your computer.';
+      fallback.hidden = true;
+    } catch {
+      fallback.hidden = false;
+      fallback.focus(); fallback.select();
+      status.textContent = 'Select and copy this link, then open it on your computer.';
+    }
+  });
+}
 
 // The catalog is bundled with the release. This request sends no usage or feedback data.
 const statusLabels = { blocked: 'Restricted access', partial: 'Partial access', uncertain: 'Access uncertain', available: 'Reported available' };
@@ -97,12 +126,11 @@ function showCampaign(campaign, moveFocus = false) {
   const emailAvailable = Boolean(campaign.recipient && campaign.emailSubject && campaign.emailBody);
   const fields = {
     'campaign-name': campaign.title,
-    'campaign-summary': campaign.summary,
     'campaign-request': campaign.request,
     'campaign-contact-label': emailAvailable ? 'The recipient' : 'The available action',
     'campaign-recipient': emailAvailable
       ? `${campaign.recipient.name} (${campaign.recipient.email}). ${campaign.recipient.reason}`
-      : 'No verified email recipient is included for this service. Open its access-report route to review existing reports and contribute relevant information.',
+      : 'No checked email contact is included. Read the community reports, or add your experience if you have used the service from Syria.',
     'campaign-checked': campaign.checkedAt,
     'campaign-status': `${statusLabels[campaign.status] || 'Access uncertain'}. Evidence updated ${campaign.evidenceUpdatedAt || campaign.checkedAt}.`,
     'campaign-limit': campaign.limitations,
@@ -125,7 +153,7 @@ function showCampaign(campaign, moveFocus = false) {
   }
   const report = document.getElementById('campaign-report');
   report.href = campaign.reportUrl;
-  report.textContent = `Open ${campaign.service} access reports`;
+  report.textContent = `Read ${campaign.service} community reports`;
   if (moveFocus && !sending && !accepted) {
     document.getElementById('feedback-service').value = campaign.id;
     updateFeedbackPreview();
@@ -148,19 +176,33 @@ async function loadCampaigns() {
     const serviceSelect = document.getElementById('feedback-service');
     const search = document.getElementById('service-search');
     document.getElementById('coverage-search').hidden = false;
+    const toggle = document.getElementById('toggle-services');
+    const cards = [...document.querySelectorAll('.service-card')];
+    const initialCount = 6;
+    let expanded = false;
     function filterServices() {
       const query = search.value.trim().toLowerCase();
       let visible = 0;
-      document.querySelectorAll('.service-card').forEach(card => {
-        const matches = card.textContent.toLowerCase().includes(query);
+      cards.forEach((card, index) => {
+        const matches = query ? card.textContent.toLowerCase().includes(query) : expanded || index < initialCount;
         card.hidden = !matches;
         if (matches) visible++;
       });
       document.getElementById('service-match-count').textContent = visible
         ? `${visible} of ${campaigns.length} services shown`
         : 'No services match. Try a different name or clear the search.';
+      toggle.hidden = Boolean(query) || cards.length <= initialCount;
+      toggle.textContent = expanded ? 'Show fewer services' : `Show all ${campaigns.length} services`;
+      toggle.setAttribute('aria-expanded', String(expanded));
     }
     search.addEventListener('input', filterServices);
+    toggle.addEventListener('click', () => {
+      expanded = !expanded;
+      filterServices();
+      if (!expanded) search.focus({ preventScroll: true });
+      (expanded ? cards[initialCount] : search).scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      if (expanded) cards[initialCount].querySelector('a').focus({ preventScroll: true });
+    });
     filterServices();
     for (const campaign of campaigns) {
       const option = document.createElement('option');
@@ -175,6 +217,14 @@ async function loadCampaigns() {
       button.setAttribute('aria-controls', 'campaign-detail');
       button.addEventListener('click', () => showCampaign(campaign, true));
     });
+    document.querySelectorAll('[data-service-link]').forEach(link => {
+      const campaign = campaigns.find(item => item.id === link.dataset.serviceLink);
+      if (!campaign) return;
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        showCampaign(campaign, true);
+      });
+    });
     showCampaign(campaigns[0]);
 
   } catch {
@@ -182,3 +232,43 @@ async function loadCampaigns() {
   }
 }
 loadCampaigns();
+
+let statsLoading = false;
+let statsLastAttempt = 0;
+async function loadCommunityStats() {
+  if (statsLoading) return;
+  statsLoading = true;
+  statsLastAttempt = Date.now();
+  const status = document.getElementById('stats-status');
+  if (document.getElementById('stat-actions').textContent === '—') status.textContent = 'Loading community totals…';
+  try {
+    const response = await fetch('/api/stats', { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Stats unavailable');
+    const stats = await response.json();
+    const updated = Date.parse(stats.updatedAt);
+    const counts = [stats.supporters, stats.actions, stats.helpful, stats.responses];
+    if (stats.status !== 'ok' || stats.periodDays !== 30 || !counts.every(value => Number.isSafeInteger(value) && value >= 0) || stats.supporters > stats.actions || stats.helpful > stats.responses || !Number.isFinite(updated) || Date.now() - updated > 2 * 3600000 || updated > Date.now() + 60000) throw new Error('Invalid stats');
+    const number = new Intl.NumberFormat('en-US');
+    document.getElementById('stat-supporters').textContent = number.format(stats.supporters);
+    document.getElementById('stat-actions').textContent = number.format(stats.actions);
+    document.getElementById('stat-helpful').textContent = stats.responses >= 5 ? `${Math.round(stats.helpful / stats.responses * 100)}%` : '—';
+    document.getElementById('stat-helpful-detail').textContent = stats.responses === 0
+      ? 'No ratings yet. Share your experience below.'
+      : stats.responses < 5 ? `${number.format(stats.responses)} ${stats.responses === 1 ? 'rating' : 'ratings'} so far. Percentage appears after 5 ratings.`
+      : `${number.format(stats.helpful)} of ${number.format(stats.responses)} responses rated it 4 or 5 out of 5.`;
+    status.textContent = `Updated ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(updated)}.`;
+  } catch {
+    status.textContent = 'Community totals are temporarily unavailable. Please check back later.';
+  } finally {
+    statsLoading = false;
+  }
+}
+loadCommunityStats();
+
+function refreshVisibleStats() {
+  const bounds = document.getElementById('community').getBoundingClientRect();
+  if (!document.hidden && bounds.bottom > 0 && bounds.top < window.innerHeight && Date.now() - statsLastAttempt >= 60000) void loadCommunityStats();
+}
+setInterval(refreshVisibleStats, 60000);
+document.addEventListener('visibilitychange', refreshVisibleStats);
+new IntersectionObserver(refreshVisibleStats).observe(document.getElementById('community'));

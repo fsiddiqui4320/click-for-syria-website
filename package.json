@@ -5,6 +5,7 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@vercel/node": "^5.1.13",
+    "playwright": "1.65.2",
     "typescript": "^5.8.3"
   },
   "scripts": {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import schema from '../feedback-schema.json';
 import campaigns from '../campaigns.json';
 
-type Input = { submissionId: string; answers: Record<string, string>; campaignId?: string; release: string; context: string; source: 'website'; createdAt: string; attempt: number; outcome?: string; encounter?: string };
+type Input = { consentVersion: 'feedback-2026-12-08'; submissionId: string; answers: Record<string, string>; campaignId?: string; release: string; context: string; source: 'website'; createdAt: string; attempt: number; outcome?: string; encounter?: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const surveyIdentifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const knownServices = new Set(campaigns.map(campaign => campaign.id));
@@ -15,8 +15,9 @@ let hour = { count: 0, expires: 0 };
 function validInput(value: unknown): value is Input {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const input = value as Input;
-  if (Object.keys(input).some(key => !['submissionId', 'answers', 'campaignId', 'release', 'context', 'source', 'createdAt', 'attempt', 'outcome', 'encounter'].includes(key))) return false;
+  if (Object.keys(input).some(key => !['consentVersion', 'submissionId', 'answers', 'campaignId', 'release', 'context', 'source', 'createdAt', 'attempt', 'outcome', 'encounter'].includes(key))) return false;
   if (typeof input.submissionId !== 'string' || !uuid.test(input.submissionId)) return false;
+  if (input.consentVersion !== 'feedback-2026-12-08') return false;
   if (input.source !== 'website' || typeof input.release !== 'string' || !/^(?:\d+\.\d+\.\d+|unknown)$/.test(input.release) || input.release.length > 24) return false;
   if (input.campaignId !== undefined && !knownServices.has(input.campaignId)) return false;
   if (!schema.contexts.includes(input.context)) return false;
@@ -36,7 +37,7 @@ function validInput(value: unknown): value is Input {
   if (text !== undefined && (!text.trim() || text.length > schema.maxTextLength)) return false;
   if (reason !== undefined && !schema.reasons.includes(reason)) return false;
   if (answers[questions.context.id] !== input.context) return false;
-  return Boolean(rating || text?.trim() || reason);
+  return Boolean(rating || text?.trim() || reason || input.outcome?.trim());
 }
 
 function sameOrigin(req: VercelRequest) {
@@ -69,7 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (Number(req.headers['content-length'] || 0) > 12000) return res.status(413).json({ status: 'error', reason: 'Feedback is too long.' });
   let input: unknown;
   try { input = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch { return res.status(400).json({ status: 'error', reason: 'The feedback form could not be read.' }); }
-  if (Buffer.byteLength(JSON.stringify(input) || '') > 12000 || !validInput(input)) return res.status(400).json({ status: 'error', reason: 'Check the feedback fields and try again.' });
+  if (Buffer.byteLength(JSON.stringify(input) || '') > 12000 || !validInput(input)) return res.status(400).json({ status: 'error', reason: 'Reload the form if needed, check your feedback and confirm the sharing choice.' });
   const token = process.env.POSTHOG_PROJECT_TOKEN;
   const surveyId = process.env.POSTHOG_SURVEY_ID;
   const host = process.env.POSTHOG_HOST || 'https://us.i.posthog.com';
@@ -84,7 +85,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const properties: Record<string, unknown> = {
     $survey_id: surveyId, $survey_iteration: 0, $survey_submission_id: input.submissionId,
     $survey_completed: true, $geoip_disable: true, $survey_questions: Object.values(schema.questions),
-    source: 'website', extension_version: input.release, service_id: input.campaignId?.split('-syria-')[0] || 'unspecified', campaign_id: input.campaignId || 'unspecified',
+    consent_notice_version: input.consentVersion, source: 'website', extension_version: input.release, service_id: input.campaignId?.split('-syria-')[0] || 'unspecified', campaign_id: input.campaignId || 'unspecified',
     campaign_version: campaigns.find(campaign => campaign.id === input.campaignId)?.evidenceUpdatedAt || 'unknown', catalog_version: '2026-12-04',
     context: input.context, environment: input.context === 'internal-qa' ? 'qa' : 'pilot',
     ...(input.outcome ? { outcome: input.outcome } : {}), ...(input.encounter ? { encounter: input.encounter } : {}),

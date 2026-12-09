@@ -1,0 +1,52 @@
+name: Sync extension release
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: extension-release-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s scripts -p 'test_sync_release.py'
+      - name: Fetch and validate latest published release
+        id: release
+        run: |
+          python3 scripts/sync-release.py
+          git add index.html privacy.html extension-release.json downloads assets/click-for-syria-beta.zip
+          if git diff --cached --quiet; then
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/setup-node@v4
+        if: steps.release.outputs.changed == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.release.outputs.changed == 'true'
+        run: npm ci && npx playwright install --with-deps chromium
+      - if: steps.release.outputs.changed == 'true'
+        run: npm run check
+      - name: Verify updated website without sending analytics
+        if: steps.release.outputs.changed == 'true'
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node scripts/check-public-stats.cjs
+          node scripts/check-usability.cjs
+      - name: Commit release for Vercel deployment
+        if: steps.release.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync verified extension release $(python3 -c 'import json; print(json.load(open("extension-release.json"))["version"])')"
+          git push origin HEAD:main

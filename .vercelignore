@@ -4,3 +4,11 @@ docs
 DEVELOPMENT_LOG.md
 README.md
 *.log
+scripts/check-usability.cjs
+scripts/public-stats.sql
+scripts/check-public-stats.cjs
+
+.github
+scripts/sync-release.py
+scripts/test_sync_release.py
+**/__pycache__
