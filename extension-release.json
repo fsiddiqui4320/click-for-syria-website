@@ -2,5 +2,7 @@
   "version": "1.5.6",
   "download": "downloads/click-for-syria-1.5.6.zip",
   "sha256": "9eeb12ea470634e500cc0bb6bdea454a86b609e100f07c48088c367d939fec3b",
-  "source_commit": "1a1da1a59052b3ca5840620039d9d2101d5921fd"
+  "release_url": "https://github.com/yaseenhalabi/click-for-syria/releases/tag/v1.5.6",
+  "source_commit": "1a1da1a59052b3ca5840620039d9d2101d5921fd",
+  "published_at": "2026-12-09T05:28:03Z"
 }
