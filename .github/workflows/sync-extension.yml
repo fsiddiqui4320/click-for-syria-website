@@ -1,7 +1,9 @@
 name: Sync extension release
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'
+  workflow_call:
+    secrets:
+      WEBSITE_DEPLOY_KEY:
+        required: true
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,6 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: fsiddiqui4320/click-for-syria-website
+          ref: main
+          ssh-key: ${{ secrets.WEBSITE_DEPLOY_KEY }}
       - run: python3 -m unittest discover -s scripts -p 'test_sync_release.py'
       - name: Fetch and validate latest published release
         id: release
