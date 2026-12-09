@@ -72,7 +72,7 @@ def validate_release(release, data, checksum):
 def render_html(html, version):
     html, labels = re.subn(r'(<span data-extension-version>)[^<]+(</span>)', rf'\g<1>{version}\2', html)
     html, links = re.subn(r'href="downloads/click-for-syria-[0-9.]+\.zip"', f'href="downloads/click-for-syria-{version}.zip"', html)
-    if labels != 5 or links != 2:
+    if labels != 5 or links != 1:
         raise ValueError('Release markup changed; review version labels and download links')
     pattern = r'(<select id="feedback-version"[^>]*>)(.*?)(</select>)'
     match = re.search(pattern, html, flags=re.S)
@@ -96,6 +96,17 @@ def apply_release(root, info, privacy, data):
     if destination.exists() and destination.read_bytes() != data:
         raise ValueError('Versioned download already exists with different bytes')
     html = render_html((root / 'index.html').read_text(), info['version'])
+    catalog = None
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if 'dist/campaigns.json' in archive.namelist() or version_tuple(info['version']) >= (1, 5, 7):
+            catalog = archive.read('dist/campaigns.json')
+            html = subprocess.run(
+                ['node', str(ROOT / 'scripts/sync-campaigns.mjs'), '--stdin'],
+                input=json.dumps({'html': html, 'campaigns': json.loads(catalog)}),
+                text=True, capture_output=True, check=True,
+            ).stdout
+    if catalog is not None:
+        (root / 'campaigns.json').write_bytes(catalog)
     destination.parent.mkdir(exist_ok=True)
     destination.write_bytes(data)
     destination.with_suffix('.zip.sha256').write_text(f"{info['sha256']}  {destination.name}\n")

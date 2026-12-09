@@ -14,6 +14,7 @@ spec.loader.exec_module(sync)
 
 def fixture(version='1.5.7', manifest_version=None):
     files = {'manifest.json': json.dumps({'version': manifest_version or version}).encode(),
+             'campaigns.json': (sync.ROOT / 'campaigns.json').read_bytes(),
              'telemetry-build.json': b'{"mode":"pilot","environment":"pilot"}',
              'privacy.html': b'<h1>Current privacy notice</h1>'}
     metadata = {'version': version, 'source': {'repository': 'https://github.com/' + sync.REPO + '.git', 'commit': 'a' * 40},
@@ -59,9 +60,13 @@ class SyncTests(unittest.TestCase):
             sync.apply_release(root, info, privacy, data)
             html = (root / 'index.html').read_text()
             self.assertEqual(html.count('<span data-extension-version>1.5.7</span>'), 5)
-            self.assertEqual(html.count('downloads/click-for-syria-1.5.7.zip'), 2)
+            self.assertEqual(html.count('downloads/click-for-syria-1.5.7.zip'), 1)
             self.assertIn('Version 1.5.6 sends action counts', html)
             self.assertEqual(html.count('<option>1.5.7</option>'), 1)
+            self.assertEqual((root / 'campaigns.json').read_bytes(), (sync.ROOT / 'campaigns.json').read_bytes())
+            self.assertEqual(html.count('class="service-action">Email draft available'), sum(
+                bool(c.get('recipient') and c.get('emailSubject') and c.get('emailBody'))
+                for c in json.loads((root / 'campaigns.json').read_bytes())))
             self.assertEqual((root / 'privacy.html').read_bytes(), privacy)
             self.assertEqual((root / info['download']).read_bytes(), data)
             self.assertEqual((root / 'assets/click-for-syria-beta.zip').read_bytes(), data)

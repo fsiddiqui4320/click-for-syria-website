@@ -44,6 +44,9 @@ async function checkFeedbackValidation() {
     await page.goto(url);
     await page.locator('#toggle-services').waitFor();
     assert.equal(await page.locator('.service-card:visible').count(), 6);
+    await page.getByRole('link', { name: 'Install the Chrome beta' }).click();
+    assert.equal(new URL(page.url()).hash, '#install');
+    assert.equal(await page.locator('.install-steps li').first().locator('a[download]').getAttribute('href'), release.download);
     assert.ok(await page.evaluate(() => document.querySelector('#install').offsetTop < document.querySelector('#services').offsetTop));
     await page.locator('#service-search').fill('Perplexity');
     assert.equal(await page.locator('.service-card:visible h3').innerText(), 'Perplexity');
@@ -56,6 +59,10 @@ async function checkFeedbackValidation() {
     for (const campaign of catalog) {
       await page.locator(`[data-campaign-id="${campaign.id}"]`).click();
       assert.equal(await page.locator('#campaign-name').innerText(), campaign.title);
+      if (campaign.recipient && campaign.emailSubject && campaign.emailBody) {
+        assert.ok((await page.locator('#campaign-recipient').innerText()).includes(campaign.recipient.email));
+        assert.equal(await page.locator(`#service-${campaign.id} .service-action`).innerText(), 'Email draft available');
+      }
       assert.equal(await page.locator('#campaign-sources li').count(), campaign.sources.length);
       assert.equal(await page.locator('#campaign-report').getAttribute('href'), campaign.reportUrl);
       assert.equal(await page.evaluate(() => document.activeElement.id), 'campaign-name');
@@ -115,7 +122,9 @@ async function checkFeedbackValidation() {
     const mobile = await browser.newContext({ ...devices['iPhone 13'] });
     const phone = await mobile.newPage();
     await phone.goto(url); await phone.locator('.copy-install-link').first().waitFor();
-    assert.equal(await phone.locator('[data-desktop-download]:visible').count(), 0);
+    assert.equal(await phone.locator('[data-desktop-download]:visible, [data-desktop-install]:visible').count(), 0);
+    const copyButton = await phone.locator('.copy-install-link').first().boundingBox();
+    assert.ok(copyButton.y >= 0 && copyButton.y + copyButton.height <= phone.viewportSize().height);
     await phone.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async value => { window.copiedLink = value; } } }));
     await phone.locator('.copy-install-link').first().click();
     assert.equal(await phone.evaluate(() => window.copiedLink), 'https://www.clickforsyria.com/#install');
@@ -136,7 +145,7 @@ async function checkFeedbackValidation() {
     const zip = await context.request.get(`${url}/${release.download}`);
     assert.equal(zip.status(), 200);
     assert.equal(require('node:crypto').createHash('sha256').update(await zip.body()).digest('hex'), require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root, release.download))).digest('hex'));
-    for (const asset of ['extension-notice-1.3.0.png', 'social-preview.png', 'privacy.html']) assert.equal((await context.request.get(`${url}/${asset}`)).status(), 200);
+    for (const asset of ['assets/figma-notice.png', 'assets/figma-draft.png', 'social-preview.png', 'privacy.html']) assert.equal((await context.request.get(`${url}/${asset}`)).status(), 200);
     assert.deepEqual(errors, []);
     console.log('PASS no-JavaScript content, release checksum, privacy and image assets; no runtime errors');
   } finally { await browser.close(); }

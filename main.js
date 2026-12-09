@@ -99,7 +99,7 @@ updateDismissalQuestion();
 
 const mobileDevice = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (mobileDevice) {
-  document.querySelectorAll('[data-desktop-download]').forEach(link => { link.hidden = true; });
+  document.querySelectorAll('[data-desktop-install], [data-desktop-download]').forEach(link => { link.hidden = true; });
   document.querySelectorAll('.mobile-install').forEach(panel => { panel.hidden = false; });
 }
 for (const button of document.querySelectorAll('.copy-install-link')) {

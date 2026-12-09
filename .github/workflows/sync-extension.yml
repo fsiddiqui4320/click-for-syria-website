@@ -18,7 +18,7 @@ jobs:
         id: release
         run: |
           python3 scripts/sync-release.py
-          git add index.html privacy.html extension-release.json downloads assets/click-for-syria-beta.zip
+          git add campaigns.json index.html privacy.html extension-release.json downloads assets/click-for-syria-beta.zip
           if git diff --cached --quiet; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
           else
