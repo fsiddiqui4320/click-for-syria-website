@@ -52,7 +52,13 @@ const fixture = (values = [3, 8, 4, 5]) => ({ columns, results: [[...values, new
     let statsRequests = 0;
     await page.route('**/api/stats', route => { statsRequests++; return route.fulfill({ status: httpStatus, contentType: 'application/json', body: JSON.stringify(response) }); });
     const url = process.env.PILOT_URL || 'http://127.0.0.1:4173';
-    await page.goto(url); await page.locator('#stat-helpful').filter({ hasText: '80%' }).waitFor();
+    async function openStatsPreview() {
+      await page.goto(url);
+      assert.equal(await page.locator('#community').isVisible(), false);
+      // Exercise the retained stats UI without changing its public visibility.
+      await page.locator('#community').evaluate(section => { section.hidden = false; });
+    }
+    await openStatsPreview(); await page.locator('#stat-helpful').filter({ hasText: '80%' }).waitFor();
     assert.equal(await page.locator('#stat-helpful-detail').innerText(), '4 of 5 responses rated it 4 or 5 out of 5.');
     await page.locator('#toggle-services').waitFor();
     const catalog = require('../campaigns.json');
@@ -62,11 +68,11 @@ const fixture = (values = [3, 8, 4, 5]) => ({ columns, results: [[...values, new
       assert.equal(await page.evaluate(() => document.activeElement.id), 'campaign-name');
     }
     for (const counts of [[0,0,0,0], [1,1,1,1]]) {
-      response = parseStatsResult(fixture(counts)); await page.goto(url); await page.locator('#stats-status').filter({ hasText: 'Updated' }).waitFor();
+      response = parseStatsResult(fixture(counts)); await openStatsPreview(); await page.locator('#stats-status').filter({ hasText: 'Updated' }).waitFor();
       assert.equal(await page.locator('#stat-supporters').innerText(), String(counts[0]));
       assert.equal(await page.locator('#stat-helpful').innerText(), '—');
     }
-    httpStatus = 503; await page.goto(url); await page.locator('#stats-status').filter({ hasText: 'temporarily unavailable' }).waitFor();
+    httpStatus = 503; await openStatsPreview(); await page.locator('#stats-status').filter({ hasText: 'temporarily unavailable' }).waitFor();
     for (const id of ['supporters','actions','helpful']) assert.equal(await page.locator(`#stat-${id}`).innerText(), '—');
     await page.locator('#community').screenshot({ path: '/tmp/cfs-stats/community-desktop.png' });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -74,7 +80,7 @@ const fixture = (values = [3, 8, 4, 5]) => ({ columns, results: [[...values, new
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     httpStatus = 200;
     await page.clock.install();
-    await page.goto(url); await page.locator('#stats-status').filter({hasText:'Updated'}).waitFor();
+    await openStatsPreview(); await page.locator('#stats-status').filter({hasText:'Updated'}).waitFor();
     await page.locator('#community').scrollIntoViewIfNeeded();
     response = parseStatsResult(fixture([2,5,1,1]));
     await page.clock.fastForward(60000);
