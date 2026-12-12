@@ -178,6 +178,16 @@ async function loadCampaigns() {
     document.getElementById('coverage-search').hidden = false;
     const toggle = document.getElementById('toggle-services');
     const cards = [...document.querySelectorAll('.service-card')];
+    for (const card of cards) {
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const mark = document.createElementNS(icon.namespaceURI, 'use');
+      mark.setAttribute('href', 'assets/services.svg#' + card.dataset.service);
+      icon.setAttribute('width', '24');
+      icon.setAttribute('height', '24');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.append(mark);
+      card.querySelector('h3').prepend(icon);
+    }
     const initialCount = 6;
     let expanded = false;
     function filterServices() {
@@ -272,3 +282,31 @@ function refreshVisibleStats() {
 setInterval(refreshVisibleStats, 60000);
 document.addEventListener('visibilitychange', refreshVisibleStats);
 new IntersectionObserver(refreshVisibleStats).observe(document.getElementById('community'));
+
+const menuToggle = document.querySelector('.menu-toggle');
+const navigation = document.getElementById('navigation');
+function setMenu(open) {
+  menuToggle.setAttribute('aria-expanded', String(open));
+  navigation.classList.toggle('open', open);
+}
+menuToggle.hidden = false;
+menuToggle.addEventListener('click', () => setMenu(!navigation.classList.contains('open')));
+navigation.addEventListener('click', () => setMenu(false));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && navigation.classList.contains('open')) {
+    setMenu(false);
+    menuToggle.focus();
+  }
+});
+
+const previewToggle = document.getElementById('preview-toggle');
+const letter = document.getElementById('sample-letter');
+previewToggle.hidden = false;
+previewToggle.addEventListener('click', () => {
+  const editing = letter.hidden;
+  document.getElementById('preview-notice').hidden = editing;
+  letter.hidden = !editing;
+  previewToggle.setAttribute('aria-expanded', String(editing));
+  previewToggle.textContent = editing ? 'Back to notice' : 'Try the draft';
+  if (editing) document.getElementById('sample-body').focus({ preventScroll: true });
+});
