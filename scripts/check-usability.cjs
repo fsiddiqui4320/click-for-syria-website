@@ -44,6 +44,12 @@ async function checkFeedbackValidation() {
     await page.goto(url);
     await page.locator('#toggle-services').waitFor();
     assert.equal(await page.locator('.service-card:visible').count(), 6);
+    const flip = page.locator('#turn-letter');
+    await flip.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#letter-back').getAttribute('aria-hidden'), 'false');
+    await page.keyboard.press('Space');
+    assert.equal(await flip.getAttribute('aria-expanded'), 'false');
     await page.getByRole('link', { name: 'Install the Chrome beta' }).click();
     assert.equal(new URL(page.url()).hash, '#install');
     assert.equal(await page.locator('.install-steps li').first().locator('a[download]').getAttribute('href'), release.download);
@@ -132,6 +138,11 @@ async function checkFeedbackValidation() {
     await phone.locator('.copy-install-link').first().click();
     assert.equal(await phone.locator('.install-link-fallback').first().isVisible(), true);
     await phone.goto(url); await phone.locator('#toggle-services').waitFor();
+    await phone.locator('[data-service-link="github"]').click();
+    assert.equal(await phone.locator('#service-github + #campaign h3').innerText(), catalog.find(row => row.id === 'github').title);
+    await phone.locator('.back-to-index').click();
+    assert.equal(await phone.locator('#campaign').isVisible(), false);
+    assert.equal(await phone.evaluate(() => document.activeElement.dataset.campaignId), 'github');
     await phone.screenshot({ path: path.join(output, 'mobile.png'), fullPage: true });
     await phone.locator('#feedback').screenshot({ path: path.join(output, 'mobile-feedback.png') });
     console.log('PASS mobile CTA, copy success and manual copy fallback');

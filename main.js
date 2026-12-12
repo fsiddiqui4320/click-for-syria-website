@@ -126,6 +126,7 @@ function showCampaign(campaign, moveFocus = false) {
   const emailAvailable = Boolean(campaign.recipient && campaign.emailSubject && campaign.emailBody);
   const fields = {
     'campaign-name': campaign.title,
+    'campaign-summary': campaign.summary,
     'campaign-request': campaign.request,
     'campaign-contact-label': emailAvailable ? 'The recipient' : 'The available action',
     'campaign-recipient': emailAvailable
@@ -138,6 +139,8 @@ function showCampaign(campaign, moveFocus = false) {
   for (const [id, value] of Object.entries(fields)) {
     if (typeof value === 'string') document.getElementById(id).textContent = value;
   }
+  document.getElementById('campaign-mode').hidden = campaign.proactive !== false;
+  document.querySelector('.campaign-notes').open = false;
   const sourceList = document.getElementById('campaign-sources');
   sourceList.replaceChildren();
   for (const source of campaign.sources) {
@@ -163,7 +166,10 @@ function showCampaign(campaign, moveFocus = false) {
   });
   if (moveFocus) {
     document.getElementById('campaign-name').focus({ preventScroll: true });
-    document.getElementById('campaign-detail').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const detail = document.getElementById('campaign-detail');
+    if (detail.getBoundingClientRect().top < 0 || detail.getBoundingClientRect().bottom > innerHeight) {
+      detail.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   }
 }
 
@@ -188,7 +194,33 @@ async function loadCampaigns() {
       icon.append(mark);
       card.querySelector('h3').prepend(icon);
     }
+    const directory = document.querySelector('.directory');
+    const detailPane = document.getElementById('campaign');
+    const list = document.getElementById('coverage-list');
+    const narrow = matchMedia('(max-width: 800px)');
     const initialCount = 6;
+    let selected;
+    function placeReader() {
+      if (!selected) return;
+      const row = document.getElementById('service-' + selected.id);
+      if (narrow.matches) row.after(detailPane);
+      else directory.append(detailPane);
+    }
+    narrow.addEventListener('change', () => {
+      if (selected) placeReader();
+      else filterServices();
+    });
+
+    function readReport(campaign, focus = false) {
+      selected = campaign;
+      detailPane.hidden = !campaign;
+      if (!campaign) {
+        document.querySelector('.service-details[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+        return;
+      }
+      placeReader();
+      showCampaign(campaign, focus);
+    }
     let expanded = false;
     function filterServices() {
       const query = search.value.trim().toLowerCase();
@@ -199,8 +231,14 @@ async function loadCampaigns() {
         if (matches) visible++;
       });
       document.getElementById('service-match-count').textContent = visible
-        ? `${visible} of ${campaigns.length} services shown`
+        ? (query ? `${visible} ${visible === 1 ? 'match' : 'matches'}` : `${visible} of ${campaigns.length} services shown`)
         : 'No services match. Try a different name or clear the search.';
+      const current = cards.find(card => !card.hidden && card.dataset.service === selected?.id);
+      if (!current) {
+        const first = cards.find(card => !card.hidden);
+        readReport(narrow.matches ? null : campaigns.find(item => item.id === first?.dataset.service));
+      }
+      list.scrollTop = 0;
       toggle.hidden = Boolean(query) || cards.length <= initialCount;
       toggle.textContent = expanded ? 'Show fewer services' : `Show all ${campaigns.length} services`;
       toggle.setAttribute('aria-expanded', String(expanded));
@@ -211,9 +249,8 @@ async function loadCampaigns() {
       filterServices();
       if (!expanded) search.focus({ preventScroll: true });
       (expanded ? cards[initialCount] : search).scrollIntoView({ block: 'nearest', behavior: 'instant' });
-      if (expanded) cards[initialCount].querySelector('a').focus({ preventScroll: true });
+      if (expanded) cards[initialCount].querySelector('button').focus({ preventScroll: true });
     });
-    filterServices();
     for (const campaign of campaigns) {
       const option = document.createElement('option');
       option.value = campaign.id;
@@ -225,18 +262,37 @@ async function loadCampaigns() {
       if (!campaign) return;
       button.hidden = false;
       button.setAttribute('aria-controls', 'campaign-detail');
-      button.addEventListener('click', () => showCampaign(campaign, true));
+      button.addEventListener('click', () => {
+        if (narrow.matches && selected === campaign) readReport(null);
+        else readReport(campaign, true);
+      });
     });
+    function openFromLink(campaign) {
+      search.value = '';
+      expanded = cards.findIndex(card => card.dataset.service === campaign.id) >= initialCount;
+      filterServices();
+      readReport(campaign, true);
+      if (!narrow.matches) list.scrollTop = document.getElementById('service-' + campaign.id).offsetTop;
+    }
     document.querySelectorAll('[data-service-link]').forEach(link => {
       const campaign = campaigns.find(item => item.id === link.dataset.serviceLink);
       if (!campaign) return;
       link.addEventListener('click', event => {
         event.preventDefault();
-        showCampaign(campaign, true);
+        openFromLink(campaign);
       });
     });
-    showCampaign(campaigns[0]);
-
+    document.querySelector('.back-to-index').addEventListener('click', () => {
+      const button = document.querySelector('.service-details[aria-pressed="true"]');
+      if (narrow.matches) {
+        readReport(null);
+      }
+      button.focus();
+    });
+    directory.classList.add('interactive');
+    const linked = campaigns.find(item => location.hash === '#service-' + item.id);
+    if (linked) openFromLink(linked);
+    else filterServices();
   } catch {
     // The checked-in service sources, installation instructions, and feedback still work.
   }
@@ -309,4 +365,19 @@ previewToggle.addEventListener('click', () => {
   previewToggle.setAttribute('aria-expanded', String(editing));
   previewToggle.textContent = editing ? 'Back to notice' : 'Try the draft';
   if (editing) document.getElementById('sample-body').focus({ preventScroll: true });
+});
+
+const turnLetter = document.getElementById('turn-letter');
+const letterBack = document.getElementById('letter-back');
+turnLetter.hidden = false;
+turnLetter.addEventListener('click', () => {
+  const reading = turnLetter.getAttribute('aria-expanded') === 'false';
+  turnLetter.setAttribute('aria-expanded', String(reading));
+  turnLetter.querySelector('span').textContent = reading ? 'See the stamp' : 'Read a sample letter';
+  const faces = document.querySelector('.postcard-faces');
+  if (faces.getBoundingClientRect().top < 0 || turnLetter.getBoundingClientRect().bottom > innerHeight) {
+    faces.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+  letterBack.setAttribute('aria-hidden', String(!reading));
+  document.querySelector('.stamp').setAttribute('aria-hidden', String(reading));
 });
